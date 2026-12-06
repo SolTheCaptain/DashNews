@@ -49,7 +49,7 @@ button:hover { background: #f2c14e24; }
 
 main {
   flex: 1; min-height: 0; display: grid; gap: 12px;
-  grid-template-columns: minmax(0, .9fr) minmax(0, .9fr) minmax(0, 2.2fr);
+  grid-template-columns: minmax(0, .9fr) minmax(0, .8fr) minmax(0, 2.3fr);
   grid-template-rows: repeat(12, minmax(0, 1fr));
   grid-auto-rows: minmax(220px, auto);
 }
@@ -58,17 +58,8 @@ main {
 .card[data-id="weather"] { grid-column: 1; grid-row: 5 / span 4; }
 .card[data-id="pcgames"] { grid-column: 1; grid-row: 9 / span 4; }
 .card[data-id="today"]   { grid-column: 2; grid-row: 1 / span 4; }
-.card[data-id="tasks"]   { grid-column: 2; grid-row: 5 / span 8; }
-
-.card[data-id="football"] { position: relative; background: none; border: none; box-shadow: none; }
-.card[data-id="football"] > h2, .card[data-id="football"] > .subs { position: relative; z-index: 1; }
-.insets.placed { position: absolute; z-index: 1; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-.insets > .card { flex: 1 1 0; min-height: 0; }
-.insets > .card[data-id="tennis"] { flex: 3 1 0; }
-@media (max-width: 999px) { .insets > .card { margin-top: 12px; } }
-.card .shape { position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none; overflow: visible;
-  filter: drop-shadow(0 6px 12px #0007); }
-.card .shape path { fill: url(#cardGrad); stroke: var(--line); stroke-width: 1; }
+.card[data-id="tasks"]   { grid-column: 2; grid-row: 5 / span 4; }
+.card[data-id="tennis"]  { grid-column: 2; grid-row: 9 / span 4; }
 .card {
   display: flex; flex-direction: column; min-height: 0;
   padding: 12px 14px;
@@ -197,9 +188,18 @@ pre .cut { font-size: 11px; }
   display: flex; flex-direction: column; min-height: 0; padding: 9px 11px;
   background: #ffffff08; border: 1px solid var(--line); border-radius: 10px;
 }
-@media (min-width: 1000px) { .card[data-id="football"] > .subs { grid-template-rows: minmax(54%, max-content) minmax(0, 1fr); } }
+@media (min-width: 1000px) {
+  .card[data-id="football"] > .subs {
+    grid-template-columns: minmax(0, 1fr) fit-content(59%);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .sub[data-id="ucl"] { min-width: 0; }
+  .sub[data-id="ucl"] > .inner { grid-template-columns: auto; }
+  .sub[data-id="ucl-next"] { contain: inline-size; }
+  .sub[data-id="ucl-table"] .body { scrollbar-gutter: stable; }
+}
 .sub[data-id="next"] h3, .sub[data-id="ucl"] h3 .t, .sub[data-id="ucl-next"] h3, .sub[data-id="ucl-table"] h3 { text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 1px; text-underline-offset: .28em; }
-.sub[data-id="ucl"] { grid-column: 2; grid-row: 1 / span 2; }
+.sub[data-id="ucl"] { grid-column: 2; grid-row: 1; }
 .subs.inner { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, max-content) minmax(0, 1fr); }
 .matches { display: flex; flex-direction: column; gap: 14px; }
 .match { font: clamp(12.5px, .8vw, 16px)/1.55 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; }
@@ -214,6 +214,7 @@ pre .cut { font-size: 11px; }
 .match .vs .n { color: var(--text); font-weight: 700; text-transform: uppercase; }
 .match .when { color: var(--text); }
 .match .where { color: var(--muted); }
+.round-title { margin: 10px 0 4px; color: var(--gold-soft); }
 .rndrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .rndbtn { text-transform: uppercase; letter-spacing: .06em; padding: 4px 12px; }
 .rndbtn.on { background: #f2c14e2e; border-color: #f2c14e; }
@@ -223,6 +224,12 @@ pre .cut { font-size: 11px; }
 .cols { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .match .lbl { color: var(--gold-soft); font-weight: 700; text-transform: uppercase; }
 .sub[data-id="ucl-table"] pre { white-space: pre; }
+.standings { border-collapse: collapse; font: clamp(12px, .8vw, 16px)/1.5 ui-monospace, monospace; }
+.standings :is(td, th) { padding: 0 0 0 .45ch; text-align: right; }
+.standings :is(td, th):first-child { padding-left: 0; }
+.standings :is(td, th):nth-child(2) { text-align: left; padding-left: .7ch; padding-right: .4ch; overflow-wrap: anywhere; }
+.standings th { color: var(--gold-soft); }
+.standings td[colspan] { text-align: left; }
 
 @media (max-width: 999px) {
   html, body { height: auto; }
@@ -390,8 +397,17 @@ function matchesEl(matches) {
     item.append(vs);
     if (m.when) { const w = el("div", "when"); w.append(...dateNodes(m.when)); item.append(w); }
     if (m.where) item.append(el("div", "where", m.where));
-    const rr = el("div", "rndrow");   // кнопки: тур, прошлый тур, таблица; список всплывает поверх страницы
-    for (const r of m.round ? [m.round, m.round.prev, m.round.table] : []) {
+    const round = m.round;
+    if (!round) { box.append(item); continue; }
+    const inline = m.emblem === "spartak";
+    if (inline && round.lines?.length) {
+      const heading = el("h4", "round-title", "ЧР · " + round.title);
+      const scores = el("pre");
+      fillPre(scores, round.lines);
+      item.append(heading, scores);
+    }
+    const rr = el("div", "rndrow");
+    for (const r of inline ? [round.prev, round.table] : [round, round.prev, round.table]) {
       if (!r || !r.lines || !r.lines.length) continue;
       const b = el("button", "rndbtn", r.title.toUpperCase());
       b.type = "button";
@@ -551,6 +567,26 @@ function quotesEl(c) {
   return wrap;
 }
 
+function standingsEl(lines) {
+  const table = el("table", "standings");
+  table.setAttribute("aria-label", "Положение команд Лиги чемпионов");
+  for (const line of lines) {
+    const row = table.insertRow();
+    const header = /^#\s/.test(line);
+    const fields = header ? line.trim().split(/\s+/) :
+      line.trim().match(/^(\d+)\s+(.+?)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([+-]?\d+)\s+(\d+)$/)?.slice(1);
+    if (fields) {
+      for (const value of fields) row.append(el(header ? "th" : "td", "", value.trim()));
+    } else {
+      const cell = row.insertCell();
+      cell.colSpan = 8;
+      cell.textContent = line;
+      if (line.startsWith("---")) cell.className = "cut";
+    }
+  }
+  return table;
+}
+
 function subEl(s) {
   const sub = el("div", "sub");
   sub.dataset.id = s.id;
@@ -567,7 +603,9 @@ function subEl(s) {
     return sub;
   }
   const sb = el("div", "body");
-  if (s.matches && s.matches.length) {
+  if (s.id === "ucl-table" && s.lines?.length) {
+    sb.append(standingsEl(s.lines));
+  } else if (s.matches && s.matches.length) {
     sb.append(matchesEl(s.matches));
   } else {
     const pre = el("pre");
@@ -762,56 +800,9 @@ function render(data) {
     }
     card.append(body);
     if (c.id === "tasks") taskTabs(card, body, c.discuss || []);
-    const fb = c.id === "tennis" && root.querySelector('.card[data-id="football"]');
-    if (fb) {  // теннис встаёт в вырез рамки футбола
-      let box = fb.querySelector(":scope > .insets");
-      if (!box) { box = el("div", "insets"); fb.append(box); }
-      box.append(card);
-      if (fb._draw) fb._draw();
-    } else root.append(card);
-    if (c.id === "football") shapeCard(card);
+    root.append(card);
   }
   stamp.textContent = "данные собраны " + fmt(data.updated, tz);
-}
-
-// Футбол: внешняя рамка не прямоугольник, а обходит пустое место слева внизу (под «Ближайшим матчем»)
-function shapeCard(card) {
-  const NS = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("class", "shape");
-  svg.innerHTML = '<defs><linearGradient id="cardGrad" x1=".25" y1="0" x2=".75" y2="1">' +
-    '<stop offset="0" style="stop-color:var(--panel2)"/><stop offset="1" style="stop-color:var(--panel)"/></linearGradient></defs><path/>';
-  card.prepend(svg);
-  const path = svg.querySelector("path");
-  const draw = () => {
-    const a = card.querySelector('.sub[data-id="next"]'), b = card.querySelector('.sub[data-id="ucl"]');
-    const w = card.clientWidth, h = card.clientHeight, r = 14;
-    svg.setAttribute("width", w); svg.setAttribute("height", h);
-    const inset = card.querySelector(":scope > .insets");
-    const place = (x, y) => {   // x, y — угол выреза; без выреза теннис остаётся обычной карточкой
-      if (!inset) return;
-      inset.classList.toggle("placed", x != null);
-      if (x == null) { inset.style.cssText = ""; return; }
-      inset.style.left = "0"; inset.style.bottom = "0"; inset.style.top = (y + 12) + "px"; inset.style.width = (x - 12) + "px";
-    };
-    if (!a || !b || innerWidth < 1000) { svg.style.display = "none"; place(null); return; }
-    svg.style.display = "";
-    const c = card.getBoundingClientRect(), ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-    const pad = ra.left - c.left;                       // тот же отступ, что слева у карточки
-    const xc = Math.round(rb.left - c.left - pad);  // правый край «вырезанной» зоны
-    const yc = Math.round(ra.bottom - c.top + pad);     // верх «вырезанной» зоны
-    const cut = !(yc > h - 3 * r || xc < 3 * r);
-    place(cut ? xc : null, yc);
-    if (!cut) { path.setAttribute("d", `M${r},.5H${w - r}Q${w - .5},.5 ${w - .5},${r}V${h - r}Q${w - .5},${h - .5} ${w - r},${h - .5}H${r}Q.5,${h - .5} .5,${h - r}V${r}Q.5,.5 ${r},.5Z`); return; }
-    path.setAttribute("d",
-      `M${r},.5H${w - r}Q${w - .5},.5 ${w - .5},${r}V${h - r}Q${w - .5},${h - .5} ${w - r},${h - .5}` +
-      `H${xc + r}Q${xc},${h - .5} ${xc + .5},${h - r}V${yc + r}Q${xc + .5},${yc} ${xc - r},${yc}` +
-      `H${r}Q.5,${yc} .5,${yc - r}V${r}Q.5,.5 ${r},.5Z`);
-  };
-  card._draw = draw;
-  new ResizeObserver(draw).observe(card);
-  card.querySelectorAll(".sub").forEach(x => new ResizeObserver(draw).observe(x));
-  draw();
 }
 
 // ---------- пароль: data.json зашифрован (см. collect.py), расшифровываем в браузере ----------
