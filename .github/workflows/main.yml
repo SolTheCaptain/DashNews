@@ -38,7 +38,7 @@ jobs:
       - name: Подготовить сайт
         run: |
           mkdir site
-          cp index.html data.json site/
+          cp index.html data.json cinzel.woff2 site/
 
       - uses: actions/configure-pages@v5
 
