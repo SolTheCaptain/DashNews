@@ -124,47 +124,10 @@
       ]
     },
     {
-      "id": "hockey",
-      "title": "Хоккей",
-      "type": "teams_next",
-      "teams": [
-        {
-          "label": "Spartak Moscow",
-          "name": "Spartak Moscow",
-          "id": 140900,
-          "emblem": "spartak"
-        }
-      ]
-    },
-    {
       "id": "pcgames",
       "title": "PC Games",
       "type": "steam_upcoming",
       "count": 5
-    },
-    {
-      "id": "mtg",
-      "title": "MTG",
-      "type": "group",
-      "sections": [
-        {
-          "id": "sets",
-          "title": "Сеты",
-          "type": "mtg_roadmap",
-          "count": 5,
-          "types": [
-            "core",
-            "expansion"
-          ]
-        },
-        {
-          "id": "bans",
-          "title": "Баны",
-          "type": "mtg_bans",
-          "refresh_days": 7,
-          "rev": 4
-        }
-      ]
     }
   ]
 }
