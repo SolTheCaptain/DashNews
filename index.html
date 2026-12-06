@@ -190,10 +190,10 @@ pre .cut { font-size: 11px; }
 }
 @media (min-width: 1000px) {
   .card[data-id="football"] > .subs {
-    grid-template-columns: minmax(0, 1fr) fit-content(59%);
-    grid-template-rows: minmax(0, 1fr);
+    display: flex;
   }
-  .sub[data-id="ucl"] { min-width: 0; }
+  .sub[data-id="next"] { flex: 95 1 0; min-width: 0; }
+  .sub[data-id="ucl"] { flex: 5 1 max-content; min-width: 0; max-width: 62%; }
   .sub[data-id="ucl"] > .inner { grid-template-columns: auto; }
   .sub[data-id="ucl-next"] { contain: inline-size; }
   .sub[data-id="ucl-table"] .body { scrollbar-gutter: stable; }
@@ -395,6 +395,7 @@ function matchesEl(matches) {
     opp.append(el("span", "n", m.opp.name + (m.opp.rank ? " (" + m.opp.rank + ")" : "")));
     vs.append(opp);
     item.append(vs);
+    if (m.stale) item.append(el("small", "where", "Данные прошлого обновления"));
     if (m.when) { const w = el("div", "when"); w.append(...dateNodes(m.when)); item.append(w); }
     if (m.where) item.append(el("div", "where", m.where));
     const round = m.round;
@@ -656,7 +657,7 @@ function collectToday(cards) {
     const ls = node.matches && node.matches.length ? [] : todayFromLines(node.lines || []);
     for (const m of node.matches || []) {
       const w = (m.when || "").match(new RegExp(DATE_SRC, "i"));
-      if (w && isTodayMatch(w)) {
+      if (!m.stale && w && isTodayMatch(w)) {
         const t = m.score ? (m.home === false ? m.score.split(":").reverse().join(":") : m.score)  // счёт: хозяева первыми, как в строке
                           : (m.when.match(/\d{1,2}:\d{2}/) || [""])[0];
         const a = m.own.name, b = m.opp.name;

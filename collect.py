@@ -19,6 +19,7 @@ import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from functools import cache
 from html import unescape
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -362,16 +363,48 @@ def team_next(card, tz):
     return team_match(card, tz)[0]
 
 
-def teams_next(card, tz):
+def fd_next_match(team_id, tz):
+    now = datetime.now(timezone.utc)
+    path = f"/teams/{team_id}/matches?dateFrom={now.date()}&dateTo={(now + timedelta(days=60)).date()}"
+    games = sorted(fd_get(path).get("matches") or [], key=lambda game: game["utcDate"])
+    for game in games:
+        start = parse_utc(game["utcDate"])
+        if start < now or game["status"] not in {"SCHEDULED", "TIMED"}:
+            continue
+        home, away = game["homeTeam"], game["awayTeam"]
+        if team_id not in (home["id"], away["id"]):
+            continue
+        at_home = home["id"] == team_id
+        own, opp = (home, away) if at_home else (away, home)
+        loc = start.astimezone(tz)
+        when = f"{day_label(loc)}, {loc:%H:%M}"
+        where = game["competition"]["name"]
+        return [f"{home['name']} — {away['name']}", when, where], {
+            "own": {"name": own["name"], "badge": own.get("crest")},
+            "opp": {"name": opp["name"], "badge": opp.get("crest")},
+            "home": at_home, "when": when, "where": where,
+        }
+    return [], None
+
+
+def teams_next(card, tz, previous=None):
     """Несколько команд подряд: ближайший матч каждой (текстом и структурой для эмблем)."""
     lines, matches, fails = [], [], 0
+    saved = {m["label"]: m for m in (previous or {}).get("matches") or [] if m.get("own") and m.get("opp")}
     for t in card["teams"]:
         label = t.get("label") or t["name"]
         if lines:
             lines.append("")
         lines.append(label)
         try:
-            tl, m = team_match({"team": t["name"], "country": t.get("country"), "team_id": t.get("id"), "round": t.get("round")}, tz)
+            try:
+                tl, m = team_match({"team": t["name"], "country": t.get("country"), "team_id": t.get("id"), "round": t.get("round")}, tz)
+            except Exception:
+                if not t.get("fd_id"):
+                    raise
+                tl, m = fd_next_match(t["fd_id"], tz)
+                if not m:
+                    raise
             lines += ["  " + x for x in tl]
             if m:
                 m["label"] = label
@@ -381,10 +414,15 @@ def teams_next(card, tz):
             else:
                 matches.append({"label": label, "error": tl[0]})
         except Exception as e:
-            fails += 1
             print(f"::warning::{label}: {e}")
-            lines.append(f"  не удалось получить данные ({e})")
-            matches.append({"label": label, "error": f"не удалось получить данные ({e})"})
+            if label in saved:
+                old = saved[label]
+                matches.append({**old, "stale": True})
+                lines.append(f"  {old['own']['name']} — {old['opp']['name']} (прошлое обновление)")
+            else:
+                fails += 1
+                lines.append("  Расписание временно недоступно.")
+                matches.append({"label": label, "error": "Расписание временно недоступно."})
     if fails == len(card["teams"]):
         raise RuntimeError("не удалось получить данные ни по одной команде")
     return {"lines": lines, "matches": matches}
@@ -392,6 +430,7 @@ def teams_next(card, tz):
 
 # ---------- источник: football-data.org (турниры) ----------
 
+@cache
 def fd_get(path):
     key = os.environ.get("FOOTBALL_DATA_KEY")
     if not key:
@@ -1006,7 +1045,7 @@ def run_section(sec, tz, prev):
         fn = HANDLERS.get(sec.get("type"))
         if not fn:
             raise RuntimeError(f"неизвестный тип блока: {sec.get('type')}")
-        res = fn(sec, tz)
+        res = fn(sec, tz, prev) if sec.get("type") == "teams_next" else fn(sec, tz)
         if isinstance(res, dict):
             out.update(ok=True, lines=res["lines"], matches=res.get("matches"), charts=res.get("charts"),
                        links=res.get("links"), results=res.get("results"), discuss=res.get("discuss"))

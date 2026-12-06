@@ -64,6 +64,8 @@
             {
               "label": "Manchester United",
               "name": "Manchester United",
+              "id": 133612,
+              "fd_id": 66,
               "emblem": "manutd",
               "country": "England",
               "round": {
